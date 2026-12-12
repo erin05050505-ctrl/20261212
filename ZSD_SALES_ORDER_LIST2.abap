@@ -1,15 +1,16 @@
 *&---------------------------------------------------------------------*
-*& Report ZSD_SALES_ORDER_LIST
+*& Report ZSD_SALES_ORDER_LIST2
 *&---------------------------------------------------------------------*
 *& 程式說明：銷售訂單明細清單（類似 VA05）
-*&   - 篩選條件：銷售組織 / 配銷通路 / 部門 / 訂單類型 / 文件日期 /
-*&              訂單號碼 / Sold-To / Customer Reference / 料號
+*&   - 篩選條件：銷售組織 / 配銷通路 / 部門 / 銷售文件類型 / 文件日期 /
+*&              銷售文件 / 買方 / 客戶採購單號 / 物料
 *&   - 以 ALV（CL_SALV_TABLE）顯示：可排序、篩選、匯出 Excel、儲存版面
-*&   - 點選銷售訂單號碼 → VA03；點選料號 → MM03
+*&   - 點選銷售文件 → VA03；點選物料 → MM03
 *&   - 依權限物件 V_VBAK_VKO（活動 03）過濾無權限資料
+*&   - 選擇畫面與 ALV 欄位標題皆以中文寫在程式中，不需維護 Text elements
 *& 系統需求：S/4HANA 或 SAP NetWeaver 7.40 SP08 以上
 *&---------------------------------------------------------------------*
-REPORT zsd_sales_order_list.
+REPORT zsd_sales_order_list2.
 
 TABLES: vbak, vbap.
 
@@ -39,7 +40,8 @@ TYPES: BEGIN OF ty_out,
 *----------------------------------------------------------------------*
 * 選擇畫面
 *----------------------------------------------------------------------*
-SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE TEXT-b01.
+" 區塊標題 gv_b01 由系統自動宣告，於 INITIALIZATION 填入中文
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE gv_b01.
   SELECT-OPTIONS: s_vkorg FOR vbak-vkorg,
                   s_vtweg FOR vbak-vtweg,
                   s_spart FOR vbak-spart,
@@ -77,7 +79,7 @@ CLASS lcl_report IMPLEMENTATION.
     check_authority( ).
 
     IF mt_out IS INITIAL.
-      MESSAGE '查無符合條件的資料'(m01) TYPE 'S' DISPLAY LIKE 'W'.
+      MESSAGE '查無符合條件的資料' TYPE 'S' DISPLAY LIKE 'W'.
       RETURN.
     ENDIF.
 
@@ -139,7 +141,7 @@ CLASS lcl_report IMPLEMENTATION.
     ENDLOOP.
 
     IF lv_removed = abap_true.
-      MESSAGE '部分資料因無權限已被排除'(m02) TYPE 'S'.
+      MESSAGE '部分資料因無權限已被排除' TYPE 'S'.
     ENDIF.
   ENDMETHOD.
 
@@ -159,7 +161,7 @@ CLASS lcl_report IMPLEMENTATION.
     " 顯示設定
     DATA(lo_display) = mo_alv->get_display_settings( ).
     lo_display->set_striped_pattern( abap_true ).
-    lo_display->set_list_header( '銷售訂單明細清單'(t01) ).
+    lo_display->set_list_header( '銷售訂單明細清單' ).
 
     " 版面配置：允許使用者儲存 / 設定預設版面
     DATA(lo_layout) = mo_alv->get_layout( ).
@@ -177,22 +179,49 @@ CLASS lcl_report IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD set_columns.
+    TYPES: BEGIN OF ty_text,
+             column TYPE lvc_fname,
+             text   TYPE scrtext_l,
+           END OF ty_text.
+    DATA: lt_text   TYPE STANDARD TABLE OF ty_text WITH EMPTY KEY,
+          lo_column TYPE REF TO cl_salv_column.
+
     DATA(lo_cols) = mo_alv->get_columns( ).
     lo_cols->set_optimize( abap_true ).
 
+    " ALV 欄位中文標題（要改名稱，改這裡就好）
+    lt_text = VALUE #(
+      ( column = 'BSTNK'  text = '客戶採購單號' )
+      ( column = 'AUDAT'  text = '文件日期' )
+      ( column = 'AUART'  text = '銷售文件類型' )
+      ( column = 'VBELN'  text = '銷售文件' )
+      ( column = 'POSNR'  text = '項目' )
+      ( column = 'KUNNR'  text = '買方' )
+      ( column = 'NAME1'  text = '買方名稱' )
+      ( column = 'MATNR'  text = '物料' )
+      ( column = 'ARKTX'  text = '物料說明' )
+      ( column = 'KWMENG' text = '訂單數量' )
+      ( column = 'VRKME'  text = '銷售單位' )
+      ( column = 'NETWR'  text = '淨值' )
+      ( column = 'WAERK'  text = '幣別' )
+      ( column = 'VKORG'  text = '銷售組織' )
+      ( column = 'VTWEG'  text = '配銷通路' )
+      ( column = 'SPART'  text = '部門' ) ).
+
     TRY.
-        " 訂單號碼、料號 設為可點選連結
+        LOOP AT lt_text ASSIGNING FIELD-SYMBOL(<ls_text>).
+          lo_column = lo_cols->get_column( <ls_text>-column ).
+          lo_column->set_short_text( CONV #( <ls_text>-text ) ).
+          lo_column->set_medium_text( CONV #( <ls_text>-text ) ).
+          lo_column->set_long_text( <ls_text>-text ).
+        ENDLOOP.
+
+        " 銷售文件、物料 設為可點選連結
         DATA(lo_col) = CAST cl_salv_column_table( lo_cols->get_column( 'VBELN' ) ).
         lo_col->set_cell_type( if_salv_c_cell_type=>hotspot ).
 
         lo_col = CAST cl_salv_column_table( lo_cols->get_column( 'MATNR' ) ).
         lo_col->set_cell_type( if_salv_c_cell_type=>hotspot ).
-
-        " 客戶名稱欄位標題
-        lo_col = CAST cl_salv_column_table( lo_cols->get_column( 'NAME1' ) ).
-        lo_col->set_short_text( '客戶名稱'(c01) ).
-        lo_col->set_medium_text( '客戶名稱'(c01) ).
-        lo_col->set_long_text( '客戶名稱'(c01) ).
 
         " 數量 / 金額 的參考欄位
         lo_cols->get_column( 'KWMENG' )->set_quantity_column( 'VRKME' ).
@@ -223,7 +252,7 @@ CLASS lcl_report IMPLEMENTATION.
             CALL TRANSACTION 'MM03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
         ENDCASE.
       CATCH cx_sy_authorization_error.
-        MESSAGE '您沒有執行此交易代碼的權限'(m03) TYPE 'S' DISPLAY LIKE 'E'.
+        MESSAGE '您沒有執行此交易代碼的權限' TYPE 'S' DISPLAY LIKE 'E'.
     ENDTRY.
   ENDMETHOD.
 
@@ -233,6 +262,18 @@ ENDCLASS.
 * 事件
 *----------------------------------------------------------------------*
 INITIALIZATION.
+  " 選擇畫面中文標題（會覆蓋 Text elements 的選擇文字）
+  gv_b01 = '選擇條件'.
+  %_s_vkorg_%_app_%-text = '銷售組織'.
+  %_s_vtweg_%_app_%-text = '配銷通路'.
+  %_s_spart_%_app_%-text = '部門'.
+  %_s_auart_%_app_%-text = '銷售文件類型'.
+  %_s_audat_%_app_%-text = '文件日期'.
+  %_s_vbeln_%_app_%-text = '銷售文件'.
+  %_s_kunnr_%_app_%-text = '買方'.
+  %_s_bstnk_%_app_%-text = '客戶採購單號'.
+  %_s_matnr_%_app_%-text = '物料'.
+
   " 文件日期預設：本月 1 日 ~ 今天（避免一次撈全部資料）
   s_audat-sign     = 'I'.
   s_audat-option   = 'BT'.
