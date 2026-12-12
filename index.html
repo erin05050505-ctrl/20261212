@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>張可昕 SAP ABAP 學習筆記</title>
+<meta name="description" content="從一張 VA05 銷售訂單清單開始，寫出三個版本的 ABAP ALV 報表，附完整程式碼與學習重點。">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/600.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.css">
+<style>
+:root {
+  --shell: #354A5F;
+  --paper: #F4F6F8;
+  --surface: #FFFFFF;
+  --ink: #1D2D3E;
+  --muted: #536679;
+  --line: #D3DCE4;
+  --line-soft: #E5EBF0;
+  --blue: #0A6ED1;
+  --blue-soft: #E6F0FA;
+  --new: #FFF0BF;
+  --new-line: #E2AE2C;
+  --kw: #1B3FBF;
+  --cm: #6E7A85;
+  --str: #2C7633;
+  --num: #A04F00;
+  --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --mono: "IBM Plex Mono", Consolas, Menlo, "Noto Sans TC", "Microsoft JhengHei", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 4rem; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.75 var(--sans);
+  -webkit-text-size-adjust: 100%;
+}
+a { color: var(--blue); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* 頂端列：SAP shell bar */
+.shell { position: sticky; top: 0; z-index: 10; background: var(--shell); }
+.shell-inner {
+  max-width: 1080px; margin: 0 auto; padding: .55rem 1.25rem;
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap;
+}
+.shell-title { color: #fff; text-decoration: none; font-weight: 600; font-size: .95rem; }
+.shell nav { display: flex; flex-wrap: wrap; gap: .15rem; }
+.shell nav a {
+  color: #D7E2EC; text-decoration: none; font-size: .875rem;
+  padding: .2rem .6rem; border-radius: 4px;
+}
+.shell nav a:hover { color: #fff; background: rgba(255,255,255,.12); }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 1.25rem; }
+
+/* 開頭 */
+.hero { padding: 3.25rem 0 3rem; }
+.hero h1 {
+  font-family: var(--serif); font-weight: 700;
+  font-size: clamp(2.1rem, 5.4vw, 3.5rem); line-height: 1.2; letter-spacing: .03em;
+  margin: 0 0 .9rem;
+}
+.hero h1 .nw { white-space: nowrap; }
+.lede { font-size: 1.125rem; color: var(--muted); max-width: 34em; margin: 0 0 2.25rem; }
+
+/* 示意 ALV 視窗 */
+.gui {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  box-shadow: 0 1px 3px rgba(29,45,62,.07);
+}
+.gui-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap;
+  padding: .6rem .9rem; background: #FAFBFC; border-bottom: 1px solid var(--line);
+}
+.gui-title { font-weight: 600; font-size: .95rem; }
+.gui-title .prog { font-family: var(--mono); font-weight: 400; font-size: .8rem; color: var(--muted); margin-left: .6rem; }
+.seg { display: inline-flex; border: 1px solid var(--blue); border-radius: 4px; overflow: hidden; }
+.seg button {
+  appearance: none; border: 0; margin: 0; background: #fff; color: var(--blue);
+  font: inherit; font-size: .875rem; padding: .35rem .85rem; cursor: pointer; white-space: nowrap;
+}
+.seg button + button { border-left: 1px solid var(--blue); }
+.seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.seg button:focus-visible { outline-offset: -4px; outline-color: #fff; box-shadow: inset 0 0 0 2px var(--blue); }
+.grid-scroll { overflow-x: auto; }
+table.alv { border-collapse: collapse; width: 100%; font-size: .875rem; white-space: nowrap; }
+.alv th {
+  background: #EDF2F6; text-align: left; font-weight: 600;
+  padding: .45rem .75rem; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line);
+}
+.alv td {
+  padding: .4rem .75rem; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft);
+  font-variant-numeric: tabular-nums;
+}
+.alv tbody tr:nth-child(even) td { background: #F8FAFC; }
+.alv .num { text-align: right; }
+.alv .link { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.alv .ph { color: #8A98A6; }
+.alv th.is-new, .alv td.is-new, .alv tbody tr:nth-child(even) td.is-new { background: var(--new); }
+.alv th.is-new { box-shadow: inset 0 -2px 0 var(--new-line); }
+@keyframes arrive { from { background: #FFD966; } to { background: var(--new); } }
+.alv .is-new { animation: arrive 1s ease-out; }
+.gui-foot { padding: .65rem .9rem; border-top: 1px solid var(--line-soft); font-size: .875rem; }
+.gui-foot p { margin: 0; }
+.gui-foot .change { font-weight: 600; }
+.gui-foot .fine { color: var(--muted); font-size: .8rem; margin-top: .15rem; }
+
+/* 各版本 */
+.version { padding: 3.25rem 0; border-top: 1px solid var(--line); }
+.v-head { display: grid; grid-template-columns: auto 1fr; gap: 0 1.25rem; align-items: baseline; }
+.v-no { font-family: var(--mono); font-weight: 600; font-size: 3rem; line-height: 1; color: var(--blue); }
+.v-head h2 { margin: 0; font-size: 1.65rem; line-height: 1.35; }
+.v-meta { grid-column: 2; margin: .4rem 0 0; color: var(--muted); font-size: .9rem; }
+.v-intro { max-width: 36em; margin: 1.25rem 0 0; }
+.v-body { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 1.5rem 2.5rem; margin: 1.75rem 0 2rem; }
+.v-body h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.v-body ul { margin: 0; padding-left: 1.25rem; }
+.v-body li { margin: .35rem 0; }
+code.c {
+  font-family: var(--mono); font-size: .86em; background: #E9EFF4; color: var(--ink);
+  padding: .08em .35em; border-radius: 3px; overflow-wrap: anywhere;
+}
+
+/* 程式碼：SE38 風格 */
+.editor { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.editor-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap;
+  padding: .5rem .75rem; background: #FAFBFC; border-bottom: 1px solid var(--line); font-size: .85rem;
+}
+.editor-bar .fname { font-family: var(--mono); color: var(--muted); white-space: pre; }
+.editor-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.btn {
+  appearance: none; display: inline-block; font: inherit; font-size: .85rem; line-height: 1.5;
+  padding: .3rem .75rem; border: 1px solid var(--line); border-radius: 4px;
+  background: #fff; color: var(--ink); text-decoration: none; cursor: pointer;
+}
+.btn:hover { border-color: var(--blue); color: var(--blue); }
+.editor pre {
+  margin: 0; max-height: 30rem; overflow: auto; background: #fff; color: #23313F;
+  font: 13.5px/1.65 var(--mono); tab-size: 2; white-space: pre;
+  padding-top: .8rem; padding-bottom: .8rem; padding-right: 1.25rem;
+}
+.editor.expanded pre { max-height: none; }
+.editor pre code { font: inherit; }
+.line-numbers .line-numbers-rows { border-right: 1px solid var(--line-soft); }
+.line-numbers-rows > span::before { color: #9AA7B3; }
+.token.comment, .token.eol-comment { color: var(--cm); font-style: italic; }
+.token.keyword { color: var(--kw); font-weight: 600; }
+.token.string, .token.string-template { color: var(--str); }
+.token.number { color: var(--num); }
+
+/* 欄位對照表 */
+.section { padding: 3.25rem 0; border-top: 1px solid var(--line); }
+.section h2 { margin: 0 0 .4rem; font-size: 1.65rem; line-height: 1.35; }
+.section > .wrap > p.sub { margin: 0 0 1.5rem; color: var(--muted); max-width: 36em; }
+.table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table.map { border-collapse: collapse; width: 100%; font-size: .925rem; }
+.map th, .map td { text-align: left; padding: .5rem .9rem; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.map thead th { background: #EDF2F6; border-bottom: 1px solid var(--line); }
+.map tbody tr:last-child td { border-bottom: 0; }
+.map td:first-child, .map td:nth-child(2) { font-family: var(--mono); font-size: .85rem; }
+.map tr.added td { background: var(--new); }
+.map .tag { font-family: var(--sans); font-size: .78rem; color: #7A5600; margin-left: .4rem; }
+
+/* 踩坑紀錄 */
+.pits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.25rem; }
+.pit { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid #BB0000; border-radius: 4px; padding: 1.1rem 1.25rem; }
+.pit .msg { font-family: var(--mono); font-size: .875rem; color: #8F0000; margin: 0 0 .75rem; overflow-wrap: anywhere; }
+.pit dl { margin: 0; }
+.pit dt { font-weight: 600; margin-top: .5rem; }
+.pit dd { margin: .1rem 0 0; }
+
+footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; color: var(--muted); font-size: .875rem; }
+
+@media (max-width: 760px) {
+  .v-body { grid-template-columns: 1fr; }
+  .v-no { font-size: 2.3rem; }
+  .v-head h2, .section h2 { font-size: 1.4rem; }
+  .hero { padding-top: 2.25rem; }
+  .seg { display: flex; width: 100%; }
+  .seg button { flex: 1 1 0; padding: .4rem .3rem; font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .alv .is-new { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="shell">
+  <div class="shell-inner">
+    <a class="shell-title" href="#top">SAP ABAP 學習筆記</a>
+    <nav aria-label="頁面導覽">
+      <a href="#v01">01</a>
+      <a href="#v02">02</a>
+      <a href="#v03">03</a>
+      <a href="#fields">欄位對照</a>
+      <a href="#pitfalls">踩坑紀錄</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <h1><span class="nw">張可昕</span> <span class="nw">SAP ABAP 學習筆記</span></h1>
+      <p class="lede">從一張 VA05 銷售訂單清單開始，用 ABAP 寫出自己的 ALV 報表，前後改了三個版本。切換下面的版本，看看報表欄位怎麼變。</p>
+
+      <div class="gui">
+        <div class="gui-bar">
+          <div class="gui-title">銷售訂單明細清單<span class="prog" id="demo-prog">ZSD_SALES_ORDER_LIST</span></div>
+          <div class="seg" role="group" aria-label="切換版本">
+            <button type="button" data-v="01" aria-pressed="true">01 英文標題</button>
+            <button type="button" data-v="02" aria-pressed="false">02 中文標題</button>
+            <button type="button" data-v="03" aria-pressed="false">03 加物料名稱</button>
+          </div>
+        </div>
+        <div class="grid-scroll">
+          <table class="alv" aria-describedby="demo-change">
+            <thead id="demo-head"></thead>
+            <tbody id="demo-body"></tbody>
+          </table>
+          <noscript><p style="padding:1rem">開啟 JavaScript 後可以切換版本，看欄位標題的變化。</p></noscript>
+        </div>
+        <div class="gui-foot">
+          <p class="change" id="demo-change" aria-live="polite"></p>
+          <p class="fine">示意畫面，資料取自 VA05 截圖；灰字欄位代表實際執行時會帶出的主檔或訂單文字。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 01 -->
+  <section class="version" id="v01" aria-labelledby="v01-title">
+    <div class="wrap">
+      <div class="v-head">
+        <span class="v-no" aria-hidden="true">01</span>
+        <h2 id="v01-title">仿 VA05 的銷售訂單明細清單</h2>
+        <p class="v-meta">程式 <code class="c">ZSD_SALES_ORDER_LIST</code>，適用 S/4HANA 或 ABAP 7.40 SP08 以上</p>
+      </div>
+      <p class="v-intro">照 VA05 的欄位，從銷售訂單表頭 VBAK、項目 VBAP 撈資料，再帶出客戶名稱，用 ALV 顯示。</p>
+      <div class="v-body">
+        <div>
+          <h3>這版學到的</h3>
+          <ul>
+            <li>用 <code class="c">TABLES</code> 加 <code class="c">SELECT-OPTIONS</code> 做選擇畫面。訂單類型輸入 OR，系統內部存的是 TA。</li>
+            <li>新版 Open SQL：欄位用逗號分隔、變數前加 <code class="c">@</code>，用 INNER JOIN 和 LEFT OUTER JOIN 一次撈完。</li>
+            <li><code class="c">AUTHORITY-CHECK OBJECT 'V_VBAK_VKO'</code>：沒有顯示權限的銷售範圍，資料不顯示。</li>
+            <li>在 <code class="c">INITIALIZATION</code> 設預設值：文件日期預設本月 1 日到今天，避免一次撈太多資料。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>ALV 小技巧</h3>
+          <ul>
+            <li><code class="c">cl_salv_table=&gt;factory</code> 幾行就能出 ALV，工具列可以排序、篩選、匯出 Excel。</li>
+            <li>版面配置用 <code class="c">set_key</code> 加 <code class="c">set_save_restriction</code>，使用者可以存自己的版面。</li>
+            <li>欄位設成 hotspot，接 <code class="c">link_click</code> 事件：點銷售文件開 VA03，點物料開 MM03。</li>
+            <li><code class="c">CALL TRANSACTION ... WITH AUTHORITY-CHECK</code> 在沒有交易權限時會丟例外，要用 TRY 接住。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="editor" id="ed01">
+        <div class="editor-bar">
+          <span class="fname">01ZSD_SALES_ORDER_LIST.abap，245 行</span>
+          <div class="editor-actions">
+            <button type="button" class="btn" data-copy="code01">複製程式碼</button>
+            <a class="btn" href="01ZSD_SALES_ORDER_LIST.abap" download>下載檔案</a>
+            <button type="button" class="btn" data-expand="ed01" aria-expanded="false" data-lines="245">展開全部</button>
+          </div>
+        </div>
+        <pre class="language-abap line-numbers"><code id="code01" class="language-abap">*&amp;---------------------------------------------------------------------*
+*&amp; Report ZSD_SALES_ORDER_LIST
+*&amp;---------------------------------------------------------------------*
+*&amp; 程式說明：銷售訂單明細清單（類似 VA05）
+*&amp;   - 篩選條件：銷售組織 / 配銷通路 / 部門 / 訂單類型 / 文件日期 /
+*&amp;              訂單號碼 / Sold-To / Customer Reference / 料號
+*&amp;   - 以 ALV（CL_SALV_TABLE）顯示：可排序、篩選、匯出 Excel、儲存版面
+*&amp;   - 點選銷售訂單號碼 → VA03；點選料號 → MM03
+*&amp;   - 依權限物件 V_VBAK_VKO（活動 03）過濾無權限資料
+*&amp; 系統需求：S/4HANA 或 SAP NetWeaver 7.40 SP08 以上
+*&amp;---------------------------------------------------------------------*
+REPORT zsd_sales_order_list.
+
+TABLES: vbak, vbap.
+
+*----------------------------------------------------------------------*
+* 輸出結構（欄位順序同截圖）
+*----------------------------------------------------------------------*
+TYPES: BEGIN OF ty_out,
+         bstnk  TYPE vbak-bstnk,   " Customer Reference
+         audat  TYPE vbak-audat,   " Document Date
+         auart  TYPE vbak-auart,   " Sales Document Type
+         vbeln  TYPE vbak-vbeln,   " Sales Document
+         posnr  TYPE vbap-posnr,   " Item
+         kunnr  TYPE vbak-kunnr,   " Sold-To Party
+         name1  TYPE kna1-name1,   " Sold-To 名稱
+         matnr  TYPE vbap-matnr,   " Material
+         arktx  TYPE vbap-arktx,   " 品名說明
+         kwmeng TYPE vbap-kwmeng,  " Order Quantity (Item)
+         vrkme  TYPE vbap-vrkme,   " Sales Unit
+         netwr  TYPE vbap-netwr,   " Net Value
+         waerk  TYPE vbap-waerk,   " Currency
+         vkorg  TYPE vbak-vkorg,   " Sales Organization
+         vtweg  TYPE vbak-vtweg,   " Distribution Channel
+         spart  TYPE vbak-spart,   " Division
+       END OF ty_out,
+       tt_out TYPE STANDARD TABLE OF ty_out WITH EMPTY KEY.
+
+*----------------------------------------------------------------------*
+* 選擇畫面
+*----------------------------------------------------------------------*
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE TEXT-b01.
+  SELECT-OPTIONS: s_vkorg FOR vbak-vkorg,
+                  s_vtweg FOR vbak-vtweg,
+                  s_spart FOR vbak-spart,
+                  s_auart FOR vbak-auart,              " 輸入 OR 即可（內部值 TA）
+                  s_audat FOR vbak-audat OBLIGATORY,
+                  s_vbeln FOR vbak-vbeln,
+                  s_kunnr FOR vbak-kunnr,
+                  s_bstnk FOR vbak-bstnk,
+                  s_matnr FOR vbap-matnr.
+SELECTION-SCREEN END OF BLOCK b1.
+
+*----------------------------------------------------------------------*
+* 報表類別
+*----------------------------------------------------------------------*
+CLASS lcl_report DEFINITION FINAL.
+  PUBLIC SECTION.
+    METHODS run.
+
+  PRIVATE SECTION.
+    DATA: mt_out TYPE tt_out,
+          mo_alv TYPE REF TO cl_salv_table.
+
+    METHODS: get_data,
+             check_authority,
+             display,
+             set_columns,
+             on_link_click FOR EVENT link_click OF cl_salv_events_table
+               IMPORTING row column.
+ENDCLASS.
+
+CLASS lcl_report IMPLEMENTATION.
+
+  METHOD run.
+    get_data( ).
+    check_authority( ).
+
+    IF mt_out IS INITIAL.
+      MESSAGE '查無符合條件的資料'(m01) TYPE 'S' DISPLAY LIKE 'W'.
+      RETURN.
+    ENDIF.
+
+    display( ).
+  ENDMETHOD.
+
+  METHOD get_data.
+    SELECT k~bstnk, k~audat, k~auart, k~vbeln, p~posnr,
+           k~kunnr, c~name1,
+           p~matnr, p~arktx, p~kwmeng, p~vrkme, p~netwr, p~waerk,
+           k~vkorg, k~vtweg, k~spart
+      FROM vbak AS k
+      INNER JOIN vbap AS p
+        ON p~vbeln = k~vbeln
+      LEFT OUTER JOIN kna1 AS c
+        ON c~kunnr = k~kunnr
+      WHERE k~vkorg IN @s_vkorg
+        AND k~vtweg IN @s_vtweg
+        AND k~spart IN @s_spart
+        AND k~auart IN @s_auart
+        AND k~audat IN @s_audat
+        AND k~vbeln IN @s_vbeln
+        AND k~kunnr IN @s_kunnr
+        AND k~bstnk IN @s_bstnk
+        AND p~matnr IN @s_matnr
+      ORDER BY k~vbeln, p~posnr
+      INTO CORRESPONDING FIELDS OF TABLE @mt_out.
+  ENDMETHOD.
+
+  METHOD check_authority.
+    TYPES: BEGIN OF ty_org,
+             vkorg TYPE vbak-vkorg,
+             vtweg TYPE vbak-vtweg,
+             spart TYPE vbak-spart,
+           END OF ty_org.
+    DATA: lt_org     TYPE SORTED TABLE OF ty_org WITH UNIQUE KEY vkorg vtweg spart,
+          lv_removed TYPE abap_bool.
+
+    " 收集不重複的 銷售組織 / 配銷通路 / 部門
+    LOOP AT mt_out ASSIGNING FIELD-SYMBOL(&lt;ls_out&gt;).
+      INSERT VALUE #( vkorg = &lt;ls_out&gt;-vkorg
+                      vtweg = &lt;ls_out&gt;-vtweg
+                      spart = &lt;ls_out&gt;-spart ) INTO TABLE lt_org.
+    ENDLOOP.
+
+    " 沒有顯示權限的銷售範圍，資料移除
+    LOOP AT lt_org ASSIGNING FIELD-SYMBOL(&lt;ls_org&gt;).
+      AUTHORITY-CHECK OBJECT 'V_VBAK_VKO'
+        ID 'VKORG' FIELD &lt;ls_org&gt;-vkorg
+        ID 'VTWEG' FIELD &lt;ls_org&gt;-vtweg
+        ID 'SPART' FIELD &lt;ls_org&gt;-spart
+        ID 'ACTVT' FIELD '03'.
+      IF sy-subrc &lt;&gt; 0.
+        DELETE mt_out WHERE vkorg = &lt;ls_org&gt;-vkorg
+                        AND vtweg = &lt;ls_org&gt;-vtweg
+                        AND spart = &lt;ls_org&gt;-spart.
+        lv_removed = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    IF lv_removed = abap_true.
+      MESSAGE '部分資料因無權限已被排除'(m02) TYPE 'S'.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD display.
+    TRY.
+        cl_salv_table=&gt;factory(
+          IMPORTING r_salv_table = mo_alv
+          CHANGING  t_table      = mt_out ).
+      CATCH cx_salv_msg INTO DATA(lx_msg).
+        MESSAGE lx_msg TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+    ENDTRY.
+
+    " 工具列：開啟全部標準功能（排序、篩選、匯出 Excel…）
+    mo_alv-&gt;get_functions( )-&gt;set_all( abap_true ).
+
+    " 顯示設定
+    DATA(lo_display) = mo_alv-&gt;get_display_settings( ).
+    lo_display-&gt;set_striped_pattern( abap_true ).
+    lo_display-&gt;set_list_header( '銷售訂單明細清單'(t01) ).
+
+    " 版面配置：允許使用者儲存 / 設定預設版面
+    DATA(lo_layout) = mo_alv-&gt;get_layout( ).
+    lo_layout-&gt;set_key( VALUE #( report = sy-repid ) ).
+    lo_layout-&gt;set_save_restriction( if_salv_c_layout=&gt;restrict_none ).
+    lo_layout-&gt;set_default( abap_true ).
+
+    set_columns( ).
+
+    " 事件：點選連結
+    DATA(lo_events) = mo_alv-&gt;get_event( ).
+    SET HANDLER on_link_click FOR lo_events.
+
+    mo_alv-&gt;display( ).
+  ENDMETHOD.
+
+  METHOD set_columns.
+    DATA(lo_cols) = mo_alv-&gt;get_columns( ).
+    lo_cols-&gt;set_optimize( abap_true ).
+
+    TRY.
+        " 訂單號碼、料號 設為可點選連結
+        DATA(lo_col) = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'VBELN' ) ).
+        lo_col-&gt;set_cell_type( if_salv_c_cell_type=&gt;hotspot ).
+
+        lo_col = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'MATNR' ) ).
+        lo_col-&gt;set_cell_type( if_salv_c_cell_type=&gt;hotspot ).
+
+        " 客戶名稱欄位標題
+        lo_col = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'NAME1' ) ).
+        lo_col-&gt;set_short_text( '客戶名稱'(c01) ).
+        lo_col-&gt;set_medium_text( '客戶名稱'(c01) ).
+        lo_col-&gt;set_long_text( '客戶名稱'(c01) ).
+
+        " 數量 / 金額 的參考欄位
+        lo_cols-&gt;get_column( 'KWMENG' )-&gt;set_quantity_column( 'VRKME' ).
+        lo_cols-&gt;get_column( 'NETWR' )-&gt;set_currency_column( 'WAERK' ).
+
+        " 配銷通路、部門 預設隱藏（可在版面配置中打開）
+        lo_cols-&gt;get_column( 'VTWEG' )-&gt;set_visible( abap_false ).
+        lo_cols-&gt;get_column( 'SPART' )-&gt;set_visible( abap_false ).
+
+      CATCH cx_salv_error INTO DATA(lx_err).
+        MESSAGE lx_err TYPE 'S' DISPLAY LIKE 'W'.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD on_link_click.
+    READ TABLE mt_out INDEX row ASSIGNING FIELD-SYMBOL(&lt;ls_out&gt;).
+    IF sy-subrc &lt;&gt; 0.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        CASE column.
+          WHEN 'VBELN'.
+            SET PARAMETER ID 'AUN' FIELD &lt;ls_out&gt;-vbeln.
+            CALL TRANSACTION 'VA03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
+          WHEN 'MATNR'.
+            SET PARAMETER ID 'MAT' FIELD &lt;ls_out&gt;-matnr.
+            CALL TRANSACTION 'MM03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
+        ENDCASE.
+      CATCH cx_sy_authorization_error.
+        MESSAGE '您沒有執行此交易代碼的權限'(m03) TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
+*----------------------------------------------------------------------*
+* 事件
+*----------------------------------------------------------------------*
+INITIALIZATION.
+  " 文件日期預設：本月 1 日 ~ 今天（避免一次撈全部資料）
+  s_audat-sign     = 'I'.
+  s_audat-option   = 'BT'.
+  s_audat-low      = sy-datum.
+  s_audat-low+6(2) = '01'.
+  s_audat-high     = sy-datum.
+  APPEND s_audat.
+
+START-OF-SELECTION.
+  NEW lcl_report( )-&gt;run( ).</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="version" id="v02" aria-labelledby="v02-title">
+    <div class="wrap">
+      <div class="v-head">
+        <span class="v-no" aria-hidden="true">02</span>
+        <h2 id="v02-title">選擇畫面與 ALV 標題改成中文</h2>
+        <p class="v-meta">程式 <code class="c">ZSD_SALES_ORDER_LIST2</code>，以 01 為基礎</p>
+      </div>
+      <p class="v-intro">把畫面上看得到的文字都改成中文，而且直接寫在程式裡，不用另外維護 Text elements。</p>
+      <div class="v-body">
+        <div>
+          <h3>跟 01 比，改了什麼</h3>
+          <ul>
+            <li>選擇文字：在 INITIALIZATION 指定，例如 <code class="c">%_s_vkorg_%_app_%-text = '銷售組織'.</code></li>
+            <li>區塊標題：<code class="c">WITH FRAME TITLE gv_b01</code>，gv_b01 由系統自動宣告，再填入「選擇條件」。</li>
+            <li>ALV 標題集中成一張對照表（<code class="c">VALUE #( ... )</code>），用迴圈設定短、中、長三種長度的標題。</li>
+            <li>訊息文字直接寫中文，不再用 text symbol 編號。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>中文名稱怎麼決定</h3>
+          <ul>
+            <li>優先用 SAP 繁體中文的標準譯名，例如 Sold-To Party 是「買方」、Division 是「部門」。</li>
+            <li>Customer Reference 用公司習慣的說法「客戶採購單號」。</li>
+            <li>之後要改名稱，只要改對照表裡的那一行。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="editor" id="ed02">
+        <div class="editor-bar">
+          <span class="fname">02ZSD_SALES_ORDER_LIST2 .abap，286 行</span>
+          <div class="editor-actions">
+            <button type="button" class="btn" data-copy="code02">複製程式碼</button>
+            <a class="btn" href="02ZSD_SALES_ORDER_LIST2%20.abap" download="02ZSD_SALES_ORDER_LIST2 .abap">下載檔案</a>
+            <button type="button" class="btn" data-expand="ed02" aria-expanded="false" data-lines="286">展開全部</button>
+          </div>
+        </div>
+        <pre class="language-abap line-numbers"><code id="code02" class="language-abap">*&amp;---------------------------------------------------------------------*
+*&amp; Report ZSD_SALES_ORDER_LIST2
+*&amp;---------------------------------------------------------------------*
+*&amp; 程式說明：銷售訂單明細清單（類似 VA05）
+*&amp;   - 篩選條件：銷售組織 / 配銷通路 / 部門 / 銷售文件類型 / 文件日期 /
+*&amp;              銷售文件 / 買方 / 客戶採購單號 / 物料
+*&amp;   - 以 ALV（CL_SALV_TABLE）顯示：可排序、篩選、匯出 Excel、儲存版面
+*&amp;   - 點選銷售文件 → VA03；點選物料 → MM03
+*&amp;   - 依權限物件 V_VBAK_VKO（活動 03）過濾無權限資料
+*&amp;   - 選擇畫面與 ALV 欄位標題皆以中文寫在程式中，不需維護 Text elements
+*&amp; 系統需求：S/4HANA 或 SAP NetWeaver 7.40 SP08 以上
+*&amp;---------------------------------------------------------------------*
+REPORT zsd_sales_order_list2.
+
+TABLES: vbak, vbap.
+
+*----------------------------------------------------------------------*
+* 輸出結構（欄位順序同截圖）
+*----------------------------------------------------------------------*
+TYPES: BEGIN OF ty_out,
+         bstnk  TYPE vbak-bstnk,   " Customer Reference
+         audat  TYPE vbak-audat,   " Document Date
+         auart  TYPE vbak-auart,   " Sales Document Type
+         vbeln  TYPE vbak-vbeln,   " Sales Document
+         posnr  TYPE vbap-posnr,   " Item
+         kunnr  TYPE vbak-kunnr,   " Sold-To Party
+         name1  TYPE kna1-name1,   " Sold-To 名稱
+         matnr  TYPE vbap-matnr,   " Material
+         arktx  TYPE vbap-arktx,   " 品名說明
+         kwmeng TYPE vbap-kwmeng,  " Order Quantity (Item)
+         vrkme  TYPE vbap-vrkme,   " Sales Unit
+         netwr  TYPE vbap-netwr,   " Net Value
+         waerk  TYPE vbap-waerk,   " Currency
+         vkorg  TYPE vbak-vkorg,   " Sales Organization
+         vtweg  TYPE vbak-vtweg,   " Distribution Channel
+         spart  TYPE vbak-spart,   " Division
+       END OF ty_out,
+       tt_out TYPE STANDARD TABLE OF ty_out WITH EMPTY KEY.
+
+*----------------------------------------------------------------------*
+* 選擇畫面
+*----------------------------------------------------------------------*
+" 區塊標題 gv_b01 由系統自動宣告，於 INITIALIZATION 填入中文
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE gv_b01.
+  SELECT-OPTIONS: s_vkorg FOR vbak-vkorg,
+                  s_vtweg FOR vbak-vtweg,
+                  s_spart FOR vbak-spart,
+                  s_auart FOR vbak-auart,              " 輸入 OR 即可（內部值 TA）
+                  s_audat FOR vbak-audat OBLIGATORY,
+                  s_vbeln FOR vbak-vbeln,
+                  s_kunnr FOR vbak-kunnr,
+                  s_bstnk FOR vbak-bstnk,
+                  s_matnr FOR vbap-matnr.
+SELECTION-SCREEN END OF BLOCK b1.
+
+*----------------------------------------------------------------------*
+* 報表類別
+*----------------------------------------------------------------------*
+CLASS lcl_report DEFINITION FINAL.
+  PUBLIC SECTION.
+    METHODS run.
+
+  PRIVATE SECTION.
+    DATA: mt_out TYPE tt_out,
+          mo_alv TYPE REF TO cl_salv_table.
+
+    METHODS: get_data,
+             check_authority,
+             display,
+             set_columns,
+             on_link_click FOR EVENT link_click OF cl_salv_events_table
+               IMPORTING row column.
+ENDCLASS.
+
+CLASS lcl_report IMPLEMENTATION.
+
+  METHOD run.
+    get_data( ).
+    check_authority( ).
+
+    IF mt_out IS INITIAL.
+      MESSAGE '查無符合條件的資料' TYPE 'S' DISPLAY LIKE 'W'.
+      RETURN.
+    ENDIF.
+
+    display( ).
+  ENDMETHOD.
+
+  METHOD get_data.
+    SELECT k~bstnk, k~audat, k~auart, k~vbeln, p~posnr,
+           k~kunnr, c~name1,
+           p~matnr, p~arktx, p~kwmeng, p~vrkme, p~netwr, p~waerk,
+           k~vkorg, k~vtweg, k~spart
+      FROM vbak AS k
+      INNER JOIN vbap AS p
+        ON p~vbeln = k~vbeln
+      LEFT OUTER JOIN kna1 AS c
+        ON c~kunnr = k~kunnr
+      WHERE k~vkorg IN @s_vkorg
+        AND k~vtweg IN @s_vtweg
+        AND k~spart IN @s_spart
+        AND k~auart IN @s_auart
+        AND k~audat IN @s_audat
+        AND k~vbeln IN @s_vbeln
+        AND k~kunnr IN @s_kunnr
+        AND k~bstnk IN @s_bstnk
+        AND p~matnr IN @s_matnr
+      ORDER BY k~vbeln, p~posnr
+      INTO CORRESPONDING FIELDS OF TABLE @mt_out.
+  ENDMETHOD.
+
+  METHOD check_authority.
+    TYPES: BEGIN OF ty_org,
+             vkorg TYPE vbak-vkorg,
+             vtweg TYPE vbak-vtweg,
+             spart TYPE vbak-spart,
+           END OF ty_org.
+    DATA: lt_org     TYPE SORTED TABLE OF ty_org WITH UNIQUE KEY vkorg vtweg spart,
+          lv_removed TYPE abap_bool.
+
+    " 收集不重複的 銷售組織 / 配銷通路 / 部門
+    LOOP AT mt_out ASSIGNING FIELD-SYMBOL(&lt;ls_out&gt;).
+      INSERT VALUE #( vkorg = &lt;ls_out&gt;-vkorg
+                      vtweg = &lt;ls_out&gt;-vtweg
+                      spart = &lt;ls_out&gt;-spart ) INTO TABLE lt_org.
+    ENDLOOP.
+
+    " 沒有顯示權限的銷售範圍，資料移除
+    LOOP AT lt_org ASSIGNING FIELD-SYMBOL(&lt;ls_org&gt;).
+      AUTHORITY-CHECK OBJECT 'V_VBAK_VKO'
+        ID 'VKORG' FIELD &lt;ls_org&gt;-vkorg
+        ID 'VTWEG' FIELD &lt;ls_org&gt;-vtweg
+        ID 'SPART' FIELD &lt;ls_org&gt;-spart
+        ID 'ACTVT' FIELD '03'.
+      IF sy-subrc &lt;&gt; 0.
+        DELETE mt_out WHERE vkorg = &lt;ls_org&gt;-vkorg
+                        AND vtweg = &lt;ls_org&gt;-vtweg
+                        AND spart = &lt;ls_org&gt;-spart.
+        lv_removed = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    IF lv_removed = abap_true.
+      MESSAGE '部分資料因無權限已被排除' TYPE 'S'.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD display.
+    TRY.
+        cl_salv_table=&gt;factory(
+          IMPORTING r_salv_table = mo_alv
+          CHANGING  t_table      = mt_out ).
+      CATCH cx_salv_msg INTO DATA(lx_msg).
+        MESSAGE lx_msg TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+    ENDTRY.
+
+    " 工具列：開啟全部標準功能（排序、篩選、匯出 Excel…）
+    mo_alv-&gt;get_functions( )-&gt;set_all( abap_true ).
+
+    " 顯示設定
+    DATA(lo_display) = mo_alv-&gt;get_display_settings( ).
+    lo_display-&gt;set_striped_pattern( abap_true ).
+    lo_display-&gt;set_list_header( '銷售訂單明細清單' ).
+
+    " 版面配置：允許使用者儲存 / 設定預設版面
+    DATA(lo_layout) = mo_alv-&gt;get_layout( ).
+    lo_layout-&gt;set_key( VALUE #( report = sy-repid ) ).
+    lo_layout-&gt;set_save_restriction( if_salv_c_layout=&gt;restrict_none ).
+    lo_layout-&gt;set_default( abap_true ).
+
+    set_columns( ).
+
+    " 事件：點選連結
+    DATA(lo_events) = mo_alv-&gt;get_event( ).
+    SET HANDLER on_link_click FOR lo_events.
+
+    mo_alv-&gt;display( ).
+  ENDMETHOD.
+
+  METHOD set_columns.
+    TYPES: BEGIN OF ty_text,
+             column TYPE lvc_fname,
+             text   TYPE scrtext_l,
+           END OF ty_text.
+    DATA: lt_text   TYPE STANDARD TABLE OF ty_text WITH EMPTY KEY,
+          lo_column TYPE REF TO cl_salv_column.
+
+    DATA(lo_cols) = mo_alv-&gt;get_columns( ).
+    lo_cols-&gt;set_optimize( abap_true ).
+
+    " ALV 欄位中文標題（要改名稱，改這裡就好）
+    lt_text = VALUE #(
+      ( column = 'BSTNK'  text = '客戶採購單號' )
+      ( column = 'AUDAT'  text = '文件日期' )
+      ( column = 'AUART'  text = '銷售文件類型' )
+      ( column = 'VBELN'  text = '銷售文件' )
+      ( column = 'POSNR'  text = '項目' )
+      ( column = 'KUNNR'  text = '買方' )
+      ( column = 'NAME1'  text = '買方名稱' )
+      ( column = 'MATNR'  text = '物料' )
+      ( column = 'ARKTX'  text = '物料說明' )
+      ( column = 'KWMENG' text = '訂單數量' )
+      ( column = 'VRKME'  text = '銷售單位' )
+      ( column = 'NETWR'  text = '淨值' )
+      ( column = 'WAERK'  text = '幣別' )
+      ( column = 'VKORG'  text = '銷售組織' )
+      ( column = 'VTWEG'  text = '配銷通路' )
+      ( column = 'SPART'  text = '部門' ) ).
+
+    TRY.
+        LOOP AT lt_text ASSIGNING FIELD-SYMBOL(&lt;ls_text&gt;).
+          lo_column = lo_cols-&gt;get_column( &lt;ls_text&gt;-column ).
+          lo_column-&gt;set_short_text( CONV #( &lt;ls_text&gt;-text ) ).
+          lo_column-&gt;set_medium_text( CONV #( &lt;ls_text&gt;-text ) ).
+          lo_column-&gt;set_long_text( &lt;ls_text&gt;-text ).
+        ENDLOOP.
+
+        " 銷售文件、物料 設為可點選連結
+        DATA(lo_col) = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'VBELN' ) ).
+        lo_col-&gt;set_cell_type( if_salv_c_cell_type=&gt;hotspot ).
+
+        lo_col = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'MATNR' ) ).
+        lo_col-&gt;set_cell_type( if_salv_c_cell_type=&gt;hotspot ).
+
+        " 數量 / 金額 的參考欄位
+        lo_cols-&gt;get_column( 'KWMENG' )-&gt;set_quantity_column( 'VRKME' ).
+        lo_cols-&gt;get_column( 'NETWR' )-&gt;set_currency_column( 'WAERK' ).
+
+        " 配銷通路、部門 預設隱藏（可在版面配置中打開）
+        lo_cols-&gt;get_column( 'VTWEG' )-&gt;set_visible( abap_false ).
+        lo_cols-&gt;get_column( 'SPART' )-&gt;set_visible( abap_false ).
+
+      CATCH cx_salv_error INTO DATA(lx_err).
+        MESSAGE lx_err TYPE 'S' DISPLAY LIKE 'W'.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD on_link_click.
+    READ TABLE mt_out INDEX row ASSIGNING FIELD-SYMBOL(&lt;ls_out&gt;).
+    IF sy-subrc &lt;&gt; 0.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        CASE column.
+          WHEN 'VBELN'.
+            SET PARAMETER ID 'AUN' FIELD &lt;ls_out&gt;-vbeln.
+            CALL TRANSACTION 'VA03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
+          WHEN 'MATNR'.
+            SET PARAMETER ID 'MAT' FIELD &lt;ls_out&gt;-matnr.
+            CALL TRANSACTION 'MM03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
+        ENDCASE.
+      CATCH cx_sy_authorization_error.
+        MESSAGE '您沒有執行此交易代碼的權限' TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
+*----------------------------------------------------------------------*
+* 事件
+*----------------------------------------------------------------------*
+INITIALIZATION.
+  " 選擇畫面中文標題（會覆蓋 Text elements 的選擇文字）
+  gv_b01 = '選擇條件'.
+  %_s_vkorg_%_app_%-text = '銷售組織'.
+  %_s_vtweg_%_app_%-text = '配銷通路'.
+  %_s_spart_%_app_%-text = '部門'.
+  %_s_auart_%_app_%-text = '銷售文件類型'.
+  %_s_audat_%_app_%-text = '文件日期'.
+  %_s_vbeln_%_app_%-text = '銷售文件'.
+  %_s_kunnr_%_app_%-text = '買方'.
+  %_s_bstnk_%_app_%-text = '客戶採購單號'.
+  %_s_matnr_%_app_%-text = '物料'.
+
+  " 文件日期預設：本月 1 日 ~ 今天（避免一次撈全部資料）
+  s_audat-sign     = 'I'.
+  s_audat-option   = 'BT'.
+  s_audat-low      = sy-datum.
+  s_audat-low+6(2) = '01'.
+  s_audat-high     = sy-datum.
+  APPEND s_audat.
+
+START-OF-SELECTION.
+  NEW lcl_report( )-&gt;run( ).</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="version" id="v03" aria-labelledby="v03-title">
+    <div class="wrap">
+      <div class="v-head">
+        <span class="v-no" aria-hidden="true">03</span>
+        <h2 id="v03-title">加上物料名稱</h2>
+        <p class="v-meta">程式 <code class="c">ZSD_SALES_ORDER_LIST3</code>，以 02 為基礎</p>
+      </div>
+      <p class="v-intro">在「物料」後面加上物料主檔的品名，買方名稱和物料說明都保留。</p>
+      <div class="v-body">
+        <div>
+          <h3>跟 02 比，改了什麼</h3>
+          <ul>
+            <li>多 JOIN 一張物料說明檔 MAKT：<code class="c">LEFT OUTER JOIN makt AS m ON m~matnr = p~matnr AND m~spras = @sy-langu</code></li>
+            <li>用 LEFT OUTER JOIN，沒有品名的項目也不會被濾掉。</li>
+            <li>輸出結構和 ALV 對照表各加一行 MAKTX「物料名稱」。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>物料名稱和物料說明的差別</h3>
+          <ul>
+            <li>物料名稱（MAKT-MAKTX）：物料主檔上的品名，同一個料號都一樣。</li>
+            <li>物料說明（VBAP-ARKTX）：建訂單時帶進來的文字，可以在訂單上手動改。</li>
+            <li>物料名稱依登入語言顯示，料號沒有維護那個語言的品名時會是空白。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="editor" id="ed03">
+        <div class="editor-bar">
+          <span class="fname">03ZSD_SALES_ORDER_LIST3 .abap，292 行</span>
+          <div class="editor-actions">
+            <button type="button" class="btn" data-copy="code03">複製程式碼</button>
+            <a class="btn" href="03ZSD_SALES_ORDER_LIST3%20.abap" download="03ZSD_SALES_ORDER_LIST3 .abap">下載檔案</a>
+            <button type="button" class="btn" data-expand="ed03" aria-expanded="false" data-lines="292">展開全部</button>
+          </div>
+        </div>
+        <pre class="language-abap line-numbers"><code id="code03" class="language-abap">*&amp;---------------------------------------------------------------------*
+*&amp; Report ZSD_SALES_ORDER_LIST3
+*&amp;---------------------------------------------------------------------*
+*&amp; 程式說明：銷售訂單明細清單（類似 VA05）
+*&amp;   - 篩選條件：銷售組織 / 配銷通路 / 部門 / 銷售文件類型 / 文件日期 /
+*&amp;              銷售文件 / 買方 / 客戶採購單號 / 物料
+*&amp;   - 以 ALV（CL_SALV_TABLE）顯示：可排序、篩選、匯出 Excel、儲存版面
+*&amp;   - 點選銷售文件 → VA03；點選物料 → MM03
+*&amp;   - 依權限物件 V_VBAK_VKO（活動 03）過濾無權限資料
+*&amp;   - 選擇畫面與 ALV 欄位標題皆以中文寫在程式中，不需維護 Text elements
+*&amp;   - 顯示買方名稱（KNA1）與物料名稱（物料主檔 MAKT，依登入語言）
+*&amp; 系統需求：S/4HANA 或 SAP NetWeaver 7.40 SP08 以上
+*&amp;---------------------------------------------------------------------*
+REPORT zsd_sales_order_list3.
+
+TABLES: vbak, vbap.
+
+*----------------------------------------------------------------------*
+* 輸出結構（欄位順序同截圖）
+*----------------------------------------------------------------------*
+TYPES: BEGIN OF ty_out,
+         bstnk  TYPE vbak-bstnk,   " Customer Reference
+         audat  TYPE vbak-audat,   " Document Date
+         auart  TYPE vbak-auart,   " Sales Document Type
+         vbeln  TYPE vbak-vbeln,   " Sales Document
+         posnr  TYPE vbap-posnr,   " Item
+         kunnr  TYPE vbak-kunnr,   " Sold-To Party
+         name1  TYPE kna1-name1,   " Sold-To 名稱
+         matnr  TYPE vbap-matnr,   " Material
+         maktx  TYPE makt-maktx,   " 物料名稱（物料主檔）
+         arktx  TYPE vbap-arktx,   " 物料說明（訂單項目文字）
+         kwmeng TYPE vbap-kwmeng,  " Order Quantity (Item)
+         vrkme  TYPE vbap-vrkme,   " Sales Unit
+         netwr  TYPE vbap-netwr,   " Net Value
+         waerk  TYPE vbap-waerk,   " Currency
+         vkorg  TYPE vbak-vkorg,   " Sales Organization
+         vtweg  TYPE vbak-vtweg,   " Distribution Channel
+         spart  TYPE vbak-spart,   " Division
+       END OF ty_out,
+       tt_out TYPE STANDARD TABLE OF ty_out WITH EMPTY KEY.
+
+*----------------------------------------------------------------------*
+* 選擇畫面
+*----------------------------------------------------------------------*
+" 區塊標題 gv_b01 由系統自動宣告，於 INITIALIZATION 填入中文
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE gv_b01.
+  SELECT-OPTIONS: s_vkorg FOR vbak-vkorg,
+                  s_vtweg FOR vbak-vtweg,
+                  s_spart FOR vbak-spart,
+                  s_auart FOR vbak-auart,              " 輸入 OR 即可（內部值 TA）
+                  s_audat FOR vbak-audat OBLIGATORY,
+                  s_vbeln FOR vbak-vbeln,
+                  s_kunnr FOR vbak-kunnr,
+                  s_bstnk FOR vbak-bstnk,
+                  s_matnr FOR vbap-matnr.
+SELECTION-SCREEN END OF BLOCK b1.
+
+*----------------------------------------------------------------------*
+* 報表類別
+*----------------------------------------------------------------------*
+CLASS lcl_report DEFINITION FINAL.
+  PUBLIC SECTION.
+    METHODS run.
+
+  PRIVATE SECTION.
+    DATA: mt_out TYPE tt_out,
+          mo_alv TYPE REF TO cl_salv_table.
+
+    METHODS: get_data,
+             check_authority,
+             display,
+             set_columns,
+             on_link_click FOR EVENT link_click OF cl_salv_events_table
+               IMPORTING row column.
+ENDCLASS.
+
+CLASS lcl_report IMPLEMENTATION.
+
+  METHOD run.
+    get_data( ).
+    check_authority( ).
+
+    IF mt_out IS INITIAL.
+      MESSAGE '查無符合條件的資料' TYPE 'S' DISPLAY LIKE 'W'.
+      RETURN.
+    ENDIF.
+
+    display( ).
+  ENDMETHOD.
+
+  METHOD get_data.
+    SELECT k~bstnk, k~audat, k~auart, k~vbeln, p~posnr,
+           k~kunnr, c~name1,
+           p~matnr, m~maktx, p~arktx, p~kwmeng, p~vrkme, p~netwr, p~waerk,
+           k~vkorg, k~vtweg, k~spart
+      FROM vbak AS k
+      INNER JOIN vbap AS p
+        ON p~vbeln = k~vbeln
+      LEFT OUTER JOIN kna1 AS c
+        ON c~kunnr = k~kunnr
+      LEFT OUTER JOIN makt AS m              " 物料名稱（登入語言）
+        ON  m~matnr = p~matnr
+        AND m~spras = @sy-langu
+      WHERE k~vkorg IN @s_vkorg
+        AND k~vtweg IN @s_vtweg
+        AND k~spart IN @s_spart
+        AND k~auart IN @s_auart
+        AND k~audat IN @s_audat
+        AND k~vbeln IN @s_vbeln
+        AND k~kunnr IN @s_kunnr
+        AND k~bstnk IN @s_bstnk
+        AND p~matnr IN @s_matnr
+      ORDER BY k~vbeln, p~posnr
+      INTO CORRESPONDING FIELDS OF TABLE @mt_out.
+  ENDMETHOD.
+
+  METHOD check_authority.
+    TYPES: BEGIN OF ty_org,
+             vkorg TYPE vbak-vkorg,
+             vtweg TYPE vbak-vtweg,
+             spart TYPE vbak-spart,
+           END OF ty_org.
+    DATA: lt_org     TYPE SORTED TABLE OF ty_org WITH UNIQUE KEY vkorg vtweg spart,
+          lv_removed TYPE abap_bool.
+
+    " 收集不重複的 銷售組織 / 配銷通路 / 部門
+    LOOP AT mt_out ASSIGNING FIELD-SYMBOL(&lt;ls_out&gt;).
+      INSERT VALUE #( vkorg = &lt;ls_out&gt;-vkorg
+                      vtweg = &lt;ls_out&gt;-vtweg
+                      spart = &lt;ls_out&gt;-spart ) INTO TABLE lt_org.
+    ENDLOOP.
+
+    " 沒有顯示權限的銷售範圍，資料移除
+    LOOP AT lt_org ASSIGNING FIELD-SYMBOL(&lt;ls_org&gt;).
+      AUTHORITY-CHECK OBJECT 'V_VBAK_VKO'
+        ID 'VKORG' FIELD &lt;ls_org&gt;-vkorg
+        ID 'VTWEG' FIELD &lt;ls_org&gt;-vtweg
+        ID 'SPART' FIELD &lt;ls_org&gt;-spart
+        ID 'ACTVT' FIELD '03'.
+      IF sy-subrc &lt;&gt; 0.
+        DELETE mt_out WHERE vkorg = &lt;ls_org&gt;-vkorg
+                        AND vtweg = &lt;ls_org&gt;-vtweg
+                        AND spart = &lt;ls_org&gt;-spart.
+        lv_removed = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    IF lv_removed = abap_true.
+      MESSAGE '部分資料因無權限已被排除' TYPE 'S'.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD display.
+    TRY.
+        cl_salv_table=&gt;factory(
+          IMPORTING r_salv_table = mo_alv
+          CHANGING  t_table      = mt_out ).
+      CATCH cx_salv_msg INTO DATA(lx_msg).
+        MESSAGE lx_msg TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+    ENDTRY.
+
+    " 工具列：開啟全部標準功能（排序、篩選、匯出 Excel…）
+    mo_alv-&gt;get_functions( )-&gt;set_all( abap_true ).
+
+    " 顯示設定
+    DATA(lo_display) = mo_alv-&gt;get_display_settings( ).
+    lo_display-&gt;set_striped_pattern( abap_true ).
+    lo_display-&gt;set_list_header( '銷售訂單明細清單' ).
+
+    " 版面配置：允許使用者儲存 / 設定預設版面
+    DATA(lo_layout) = mo_alv-&gt;get_layout( ).
+    lo_layout-&gt;set_key( VALUE #( report = sy-repid ) ).
+    lo_layout-&gt;set_save_restriction( if_salv_c_layout=&gt;restrict_none ).
+    lo_layout-&gt;set_default( abap_true ).
+
+    set_columns( ).
+
+    " 事件：點選連結
+    DATA(lo_events) = mo_alv-&gt;get_event( ).
+    SET HANDLER on_link_click FOR lo_events.
+
+    mo_alv-&gt;display( ).
+  ENDMETHOD.
+
+  METHOD set_columns.
+    TYPES: BEGIN OF ty_text,
+             column TYPE lvc_fname,
+             text   TYPE scrtext_l,
+           END OF ty_text.
+    DATA: lt_text   TYPE STANDARD TABLE OF ty_text WITH EMPTY KEY,
+          lo_column TYPE REF TO cl_salv_column.
+
+    DATA(lo_cols) = mo_alv-&gt;get_columns( ).
+    lo_cols-&gt;set_optimize( abap_true ).
+
+    " ALV 欄位中文標題（要改名稱，改這裡就好）
+    lt_text = VALUE #(
+      ( column = 'BSTNK'  text = '客戶採購單號' )
+      ( column = 'AUDAT'  text = '文件日期' )
+      ( column = 'AUART'  text = '銷售文件類型' )
+      ( column = 'VBELN'  text = '銷售文件' )
+      ( column = 'POSNR'  text = '項目' )
+      ( column = 'KUNNR'  text = '買方' )
+      ( column = 'NAME1'  text = '買方名稱' )
+      ( column = 'MATNR'  text = '物料' )
+      ( column = 'MAKTX'  text = '物料名稱' )
+      ( column = 'ARKTX'  text = '物料說明' )
+      ( column = 'KWMENG' text = '訂單數量' )
+      ( column = 'VRKME'  text = '銷售單位' )
+      ( column = 'NETWR'  text = '淨值' )
+      ( column = 'WAERK'  text = '幣別' )
+      ( column = 'VKORG'  text = '銷售組織' )
+      ( column = 'VTWEG'  text = '配銷通路' )
+      ( column = 'SPART'  text = '部門' ) ).
+
+    TRY.
+        LOOP AT lt_text ASSIGNING FIELD-SYMBOL(&lt;ls_text&gt;).
+          lo_column = lo_cols-&gt;get_column( &lt;ls_text&gt;-column ).
+          lo_column-&gt;set_short_text( CONV #( &lt;ls_text&gt;-text ) ).
+          lo_column-&gt;set_medium_text( CONV #( &lt;ls_text&gt;-text ) ).
+          lo_column-&gt;set_long_text( &lt;ls_text&gt;-text ).
+        ENDLOOP.
+
+        " 銷售文件、物料 設為可點選連結
+        DATA(lo_col) = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'VBELN' ) ).
+        lo_col-&gt;set_cell_type( if_salv_c_cell_type=&gt;hotspot ).
+
+        lo_col = CAST cl_salv_column_table( lo_cols-&gt;get_column( 'MATNR' ) ).
+        lo_col-&gt;set_cell_type( if_salv_c_cell_type=&gt;hotspot ).
+
+        " 數量 / 金額 的參考欄位
+        lo_cols-&gt;get_column( 'KWMENG' )-&gt;set_quantity_column( 'VRKME' ).
+        lo_cols-&gt;get_column( 'NETWR' )-&gt;set_currency_column( 'WAERK' ).
+
+        " 配銷通路、部門 預設隱藏（可在版面配置中打開）
+        lo_cols-&gt;get_column( 'VTWEG' )-&gt;set_visible( abap_false ).
+        lo_cols-&gt;get_column( 'SPART' )-&gt;set_visible( abap_false ).
+
+      CATCH cx_salv_error INTO DATA(lx_err).
+        MESSAGE lx_err TYPE 'S' DISPLAY LIKE 'W'.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD on_link_click.
+    READ TABLE mt_out INDEX row ASSIGNING FIELD-SYMBOL(&lt;ls_out&gt;).
+    IF sy-subrc &lt;&gt; 0.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        CASE column.
+          WHEN 'VBELN'.
+            SET PARAMETER ID 'AUN' FIELD &lt;ls_out&gt;-vbeln.
+            CALL TRANSACTION 'VA03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
+          WHEN 'MATNR'.
+            SET PARAMETER ID 'MAT' FIELD &lt;ls_out&gt;-matnr.
+            CALL TRANSACTION 'MM03' WITH AUTHORITY-CHECK AND SKIP FIRST SCREEN.
+        ENDCASE.
+      CATCH cx_sy_authorization_error.
+        MESSAGE '您沒有執行此交易代碼的權限' TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
+*----------------------------------------------------------------------*
+* 事件
+*----------------------------------------------------------------------*
+INITIALIZATION.
+  " 選擇畫面中文標題（會覆蓋 Text elements 的選擇文字）
+  gv_b01 = '選擇條件'.
+  %_s_vkorg_%_app_%-text = '銷售組織'.
+  %_s_vtweg_%_app_%-text = '配銷通路'.
+  %_s_spart_%_app_%-text = '部門'.
+  %_s_auart_%_app_%-text = '銷售文件類型'.
+  %_s_audat_%_app_%-text = '文件日期'.
+  %_s_vbeln_%_app_%-text = '銷售文件'.
+  %_s_kunnr_%_app_%-text = '買方'.
+  %_s_bstnk_%_app_%-text = '客戶採購單號'.
+  %_s_matnr_%_app_%-text = '物料'.
+
+  " 文件日期預設：本月 1 日 ~ 今天（避免一次撈全部資料）
+  s_audat-sign     = 'I'.
+  s_audat-option   = 'BT'.
+  s_audat-low      = sy-datum.
+  s_audat-low+6(2) = '01'.
+  s_audat-high     = sy-datum.
+  APPEND s_audat.
+
+START-OF-SELECTION.
+  NEW lcl_report( )-&gt;run( ).</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 欄位對照 -->
+  <section class="section" id="fields" aria-labelledby="fields-title">
+    <div class="wrap">
+      <h2 id="fields-title">欄位對照表</h2>
+      <p class="sub">三個版本用到的欄位、來源資料表，以及 02 之後使用的中文標題。</p>
+      <div class="table-scroll">
+        <table class="map">
+          <thead>
+            <tr><th scope="col">欄位</th><th scope="col">資料表</th><th scope="col">中文標題</th><th scope="col">英文說明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>BSTNK</td><td>VBAK</td><td>客戶採購單號</td><td>Customer Reference</td></tr>
+            <tr><td>AUDAT</td><td>VBAK</td><td>文件日期</td><td>Document Date</td></tr>
+            <tr><td>AUART</td><td>VBAK</td><td>銷售文件類型</td><td>Sales Document Type</td></tr>
+            <tr><td>VBELN</td><td>VBAK</td><td>銷售文件</td><td>Sales Document</td></tr>
+            <tr><td>POSNR</td><td>VBAP</td><td>項目</td><td>Item</td></tr>
+            <tr><td>KUNNR</td><td>VBAK</td><td>買方</td><td>Sold-To Party</td></tr>
+            <tr><td>NAME1</td><td>KNA1</td><td>買方名稱</td><td>Name</td></tr>
+            <tr><td>MATNR</td><td>VBAP</td><td>物料</td><td>Material</td></tr>
+            <tr class="added"><td>MAKTX</td><td>MAKT</td><td>物料名稱<span class="tag">03 新增</span></td><td>Material Description</td></tr>
+            <tr><td>ARKTX</td><td>VBAP</td><td>物料說明</td><td>Item Description</td></tr>
+            <tr><td>KWMENG</td><td>VBAP</td><td>訂單數量</td><td>Order Quantity</td></tr>
+            <tr><td>VRKME</td><td>VBAP</td><td>銷售單位</td><td>Sales Unit</td></tr>
+            <tr><td>NETWR</td><td>VBAP</td><td>淨值</td><td>Net Value</td></tr>
+            <tr><td>WAERK</td><td>VBAP</td><td>幣別</td><td>Currency</td></tr>
+            <tr><td>VKORG</td><td>VBAK</td><td>銷售組織</td><td>Sales Organization</td></tr>
+            <tr><td>VTWEG</td><td>VBAK</td><td>配銷通路</td><td>Distribution Channel</td></tr>
+            <tr><td>SPART</td><td>VBAK</td><td>部門</td><td>Division</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 踩坑紀錄 -->
+  <section class="section" id="pitfalls" aria-labelledby="pitfalls-title">
+    <div class="wrap">
+      <h2 id="pitfalls-title">在 SE38 建程式時遇到的錯誤</h2>
+      <p class="sub">建立程式時跳出的兩個錯誤訊息，以及怎麼解決。</p>
+      <div class="pits">
+        <article class="pit">
+          <p class="msg">ZSD_SALES_ORDER_LIST already exists; choose another name</p>
+          <dl>
+            <dt>原因</dt>
+            <dd>系統裡已經有同名的程式。</dd>
+            <dt>解法</dt>
+            <dd>先按 Display，看 Attributes 裡的 Author。不是自己的程式就換一個名字，程式碼第一行的 <code class="c">REPORT</code> 也要一起改。</dd>
+          </dl>
+        </article>
+        <article class="pit">
+          <p class="msg">Test objects cannot be created in foreign namespaces</p>
+          <dl>
+            <dt>原因</dt>
+            <dd>名稱欄位打成「Report ZSD_SALES_ORDER_LIST2」，程式名稱變成 REPORTZSD_SALES_ORDER_LIST2。客戶自己開發的程式必須用 Z 或 Y 開頭。</dd>
+            <dt>解法</dt>
+            <dd>名稱欄位只輸入 <code class="c">ZSD_SALES_ORDER_LIST2</code>。REPORT 是程式碼第一行的關鍵字，不是程式名稱的一部分。</dd>
+          </dl>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">張可昕整理，2026 年 12 月。</div>
+</footer>
+
+<script>
+(function () {
+  var rows = [
+    { bstnk: '402', audat: '2026/10/05', auart: 'OR', vbeln: '135', posnr: '10', kunnr: '25319', matnr: 'DXTR1402', kwmeng: '5', vrkme: 'EA' },
+    { bstnk: '402', audat: '2026/10/05', auart: 'OR', vbeln: '135', posnr: '20', kunnr: '25319', matnr: 'PRTR1402', kwmeng: '2', vrkme: 'EA' },
+    { bstnk: '413', audat: '2026/10/05', auart: 'OR', vbeln: '136', posnr: '10', kunnr: '25307', matnr: 'DXTR1413', kwmeng: '5', vrkme: 'EA' },
+    { bstnk: '413', audat: '2026/10/05', auart: 'OR', vbeln: '136', posnr: '20', kunnr: '25307', matnr: 'PRTR1413', kwmeng: '2', vrkme: 'EA' }
+  ];
+  var placeholder = { name1: '客戶主檔名稱', maktx: '物料主檔品名', arktx: '訂單項目文字' };
+  var base = [
+    { k: 'bstnk' }, { k: 'audat' }, { k: 'auart' }, { k: 'vbeln', link: true }, { k: 'posnr', num: true },
+    { k: 'kunnr' }, { k: 'name1' }, { k: 'matnr', link: true }, { k: 'arktx' },
+    { k: 'kwmeng', num: true }, { k: 'vrkme' }
+  ];
+  var zh = {
+    bstnk: '客戶採購單號', audat: '文件日期', auart: '銷售文件類型', vbeln: '銷售文件', posnr: '項目',
+    kunnr: '買方', name1: '買方名稱', matnr: '物料', maktx: '物料名稱', arktx: '物料說明',
+    kwmeng: '訂單數量', vrkme: '銷售單位'
+  };
+  var versions = {
+    '01': {
+      prog: 'ZSD_SALES_ORDER_LIST',
+      labels: {
+        bstnk: 'Customer Reference', audat: 'Document Date', auart: 'Sales Document Type', vbeln: 'Sales Document',
+        posnr: 'Item', kunnr: 'Sold-To Party', name1: '客戶名稱', matnr: 'Material', arktx: 'Description',
+        kwmeng: 'Order Quantity', vrkme: 'Sales Unit'
+      },
+      change: '欄位標題直接用資料字典（DDIC）的說明，登入語言是英文時就顯示英文；只有客戶名稱是程式裡指定的。'
+    },
+    '02': { prog: 'ZSD_SALES_ORDER_LIST2', labels: zh, change: '選擇畫面和 ALV 標題都改成寫在程式裡的中文。' },
+    '03': { prog: 'ZSD_SALES_ORDER_LIST3', labels: zh, change: '在「物料」後面新增「物料名稱」，抓物料主檔 MAKT 的品名。', addMaktx: true }
+  };
+
+  var head = document.getElementById('demo-head');
+  var body = document.getElementById('demo-body');
+  var change = document.getElementById('demo-change');
+  var prog = document.getElementById('demo-prog');
+  var buttons = document.querySelectorAll('.seg button');
+
+  function columns(v) {
+    var cols = base.slice();
+    if (versions[v].addMaktx) {
+      var i = cols.findIndex(function (c) { return c.k === 'matnr'; });
+      cols.splice(i + 1, 0, { k: 'maktx', isNew: true });
+    }
+    return cols;
+  }
+  function cls(c) {
+    return [c.num ? 'num' : '', c.isNew ? 'is-new' : ''].join(' ').trim();
+  }
+  function render(v) {
+    var cfg = versions[v];
+    var cols = columns(v);
+    head.innerHTML = '<tr>' + cols.map(function (c) {
+      return '<th scope="col" class="' + cls(c) + '">' + cfg.labels[c.k] + '</th>';
+    }).join('') + '</tr>';
+    body.innerHTML = rows.map(function (r) {
+      return '<tr>' + cols.map(function (c) {
+        var val;
+        if (placeholder[c.k]) val = '<span class="ph">' + placeholder[c.k] + '</span>';
+        else if (c.link) val = '<span class="link">' + r[c.k] + '</span>';
+        else val = r[c.k];
+        return '<td class="' + cls(c) + '">' + val + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    change.textContent = cfg.change;
+    prog.textContent = cfg.prog;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { render(b.dataset.v); });
+  });
+  render('01');
+
+  // 複製程式碼
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = document.getElementById(btn.dataset.copy).textContent;
+      var done = function (msg) {
+        btn.textContent = msg;
+        setTimeout(function () { btn.textContent = '複製程式碼'; }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done('已複製'); }, function () { done('無法複製，請手動選取'); });
+      } else {
+        done('無法複製，請手動選取');
+      }
+    });
+  });
+
+  // 展開／收合程式碼
+  document.querySelectorAll('[data-expand]').forEach(function (btn) {
+    var ed = document.getElementById(btn.dataset.expand);
+    btn.textContent = '展開全部 ' + btn.dataset.lines + ' 行';
+    btn.addEventListener('click', function () {
+      var open = ed.classList.toggle('expanded');
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? '收合程式碼' : '展開全部 ' + btn.dataset.lines + ' 行';
+      if (!open) ed.scrollIntoView({ block: 'nearest' });
+    });
+  });
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-abap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
+</body>
+</html>
